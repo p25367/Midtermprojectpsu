@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALGO.VIZ — Algorithm Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #07080f;
+      --surface: #0d0f1a;
+      --surface2: #131625;
+      --border: #1e2140;
+      --border-bright: #2a2f5a;
+      --text: #c8cde8;
+      --text-dim: #4a5080;
+      --cyan: #00d4ff;
+      --orange: #ff6b35;
+      --green: #39ff14;
+      --purple: #bf5fff;
+      --gold: #ffd700;
+      --red: #ff3355;
+      --font-mono: 'Space Mono', 'Courier New', monospace;
+      --font-display: 'Syne', sans-serif;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-mono); overflow: hidden; }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    .app {
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      grid-template-columns: 260px 1fr 200px;
+      height: 100vh;
+      gap: 0;
+    }
+
+    .header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 10;
+    }
+
+    .logo {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #fff;
+    }
+    .logo span { color: var(--cyan); }
+
+    .header-tagline {
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .header-spacer { flex: 1; }
+
+    .header-badge {
+      font-size: 10px;
+      padding: 3px 10px;
+      border: 1px solid var(--border-bright);
+      border-radius: 2px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────── */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-track { background: transparent; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+    .section-label {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    /* Mode tabs */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .tab-btn:hover { border-color: var(--border-bright); color: var(--text); }
+    .tab-btn.active { background: #0a1a2a; border-color: var(--cyan); color: var(--cyan); }
+
+    /* Algorithm buttons */
+    .algo-grid { display: flex; flex-direction: column; gap: 4px; }
+
+    .algo-btn {
+      padding: 9px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .algo-btn::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--border-bright); flex-shrink: 0; transition: all 0.15s; }
+    .algo-btn:hover { border-color: var(--border-bright); color: var(--text); }
+    .algo-btn.active { border-color: var(--cyan); color: var(--cyan); background: #020d18; }
+    .algo-btn.active::before { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+
+    /* Controls */
+    .control-group { display: flex; flex-direction: column; gap: 10px; }
+
+    .slider-row { display: flex; flex-direction: column; gap: 6px; }
+    .slider-label { font-size: 10px; color: var(--text-dim); letter-spacing: 1px; display: flex; justify-content: space-between; }
+    .slider-label span { color: var(--text); }
+
+    input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      height: 3px;
+      background: var(--border-bright);
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+      cursor: pointer;
+    }
+
+    /* Action buttons */
+    .action-buttons { display: flex; flex-direction: column; gap: 6px; }
+
+    .btn {
+      padding: 10px 16px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 2px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .btn-primary {
+      background: #001a2e;
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .btn-primary:hover { background: var(--cyan); color: #000; box-shadow: 0 0 20px var(--cyan); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-secondary { background: var(--surface2); color: var(--text-dim); }
+    .btn-secondary:hover { border-color: var(--border-bright); color: var(--text); }
+
+    .btn-danger { background: #1a0005; border-color: var(--red); color: var(--red); }
+    .btn-danger:hover { background: var(--red); color: #000; }
+
+    .btn-toggle { background: var(--surface2); color: var(--text-dim); }
+    .btn-toggle.on { border-color: var(--green); color: var(--green); background: #001a00; }
+
+    /* ── Main canvas area ────────────────────────────────────── */
+    .main {
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .canvas-wrapper {
+      flex: 1;
+      position: relative;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Overlay for not-started state */
+    .canvas-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.3s;
+    }
+    .canvas-overlay.hidden { opacity: 0; }
+
+    .overlay-text {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 4px;
+      color: var(--border-bright);
+      text-transform: uppercase;
+    }
+
+    /* Log panel */
+    .log-panel {
+      height: 80px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 6px 12px;
+    }
+    .log-panel::-webkit-scrollbar { width: 4px; }
+    .log-panel::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .log-line {
+      font-size: 10px;
+      color: var(--text-dim);
+      line-height: 1.8;
+    }
+    .log-line:last-child { color: var(--text); }
+
+    /* ── Stats panel ─────────────────────────────────────────── */
+    .stats-panel {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .stat:last-child { border-bottom: none; }
+
+    .stat-label {
+      font-size: 8px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 1px;
+    }
+    .stat-value.cyan { color: var(--cyan); text-shadow: 0 0 10px var(--cyan); }
+    .stat-value.orange { color: var(--orange); text-shadow: 0 0 10px var(--orange); }
+    .stat-value.green { color: var(--green); }
+    .stat-value.red { color: var(--red); }
+    .stat-value.purple { color: var(--purple); }
+
+    /* Legend */
+    .legend { display: flex; flex-direction: column; gap: 6px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--text-dim); }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Scanlines overlay */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    /* GitHub corner */
+    .gh-corner {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      font-size: 10px;
+      color: var(--text-dim);
+      text-decoration: none;
+      letter-spacing: 2px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      transition: all 0.15s;
+      z-index: 100;
+    }
+    .gh-corner:hover { color: var(--cyan); border-color: var(--cyan); }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 220px 1fr;
+        grid-template-rows: 52px 1fr auto;
+      }
+      .stats-panel { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+
+<div class="app">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="logo">ALGO<span>.</span>VIZ</div>
+    <div class="header-tagline">Algorithm Visualization Engine</div>
+    <div class="header-spacer"></div>
+    <div class="header-badge" id="status-badge">READY</div>
+  </header>
+
+  <!-- ── Left Sidebar ── -->
+  <aside class="sidebar">
+
+    <div>
+      <div class="section-label">Mode</div>
+      <div class="mode-tabs">
+        <button class="tab-btn active" id="mode-sorting" onclick="setMode('sorting')">Sorting</button>
+        <button class="tab-btn" id="mode-pathfinding" onclick="setMode('pathfinding')">Pathfind</button>
+      </div>
+    </div>
+
+    <div id="sorting-algos">
+      <div class="section-label">Algorithm</div>
+      <div class="algo-grid">
+        <button class="algo-btn active" id="algo-bubble" onclick="selectAlgo('bubble')">Bubble Sort</button>
+        <button class="algo-btn" id="algo-quick" onclick="selectAlgo('quick')">Quick Sort</button>
+        <button class="algo-btn" id="algo-merge" onclick="selectAlgo('merge')">Merge Sort</button>
+        <button class="algo-btn" id="algo-heap" onclick="selectAlgo('heap')">Heap Sort</button>
+        <button class="algo-btn" id="algo-selection" onclick="selectAlgo('selection')">Selection Sort</button>
+      </div>
+    </div>
+
+    <div id="pathfinding-algos" style="display:none">
+      <div class="section-label">Algorithm</div>
+      <div class="algo-grid">
+        <button class="algo-btn active" id="algo-bfs" onclick="selectAlgo('bfs')">BFS</button>
+        <button class="algo-btn" id="algo-dfs" onclick="selectAlgo('dfs')">DFS</button>
+        <button class="algo-btn" id="algo-dijkstra" onclick="selectAlgo('dijkstra')">Dijkstra's</button>
+        <button class="algo-btn" id="algo-astar" onclick="selectAlgo('astar')">A* Search</button>
+      </div>
+    </div>
+
+    <div id="sorting-controls">
+      <div class="section-label">Parameters</div>
+      <div class="control-group">
+        <div class="slider-row">
+          <div class="slider-label">Speed <span id="speed-val">50</span></div>
+          <input type="range" id="speed" min="1" max="100" value="50" oninput="updateSpeed(this)">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">Array Size <span id="size-val">60</span></div>
+          <input type="range" id="size" min="10" max="150" value="60" oninput="updateSize(this)">
+        </div>
+      </div>
+    </div>
+
+    <div class="action-buttons">
+      <div class="section-label">Controls</div>
+      <button class="btn btn-primary" id="run-btn" onclick="runAlgo()">▶ RUN</button>
+      <button class="btn btn-secondary" id="pause-btn" onclick="pauseAlgo()">⏸ PAUSE</button>
+      <button class="btn btn-secondary" id="step-btn" onclick="toggleStep()">STEP MODE: OFF</button>
+      <button class="btn btn-secondary" id="next-btn" onclick="nextStep()" disabled>→ NEXT STEP</button>
+      <button class="btn btn-secondary" id="shuffle-btn" onclick="shuffle()">⟳ SHUFFLE</button>
+      <button class="btn btn-toggle" id="audio-btn" onclick="toggleAudio()">♪ AUDIO: OFF</button>
+      <button class="btn btn-danger" id="stop-btn" onclick="stopAlgo()">■ STOP</button>
+    </div>
+
+  </aside>
+
+  <!-- ── Main Canvas ── -->
+  <main class="main">
+    <div class="canvas-wrapper">
+      <canvas id="canvas"></canvas>
+      <div class="canvas-overlay" id="overlay">
+        <div class="overlay-text">SELECT AN ALGORITHM AND PRESS RUN</div>
+      </div>
+    </div>
+    <div class="log-panel" id="log"></div>
+  </main>
+
+  <!-- ── Stats Panel ── -->
+  <aside class="stats-panel">
+    <div class="section-label">Metrics</div>
+    <div id="stats">
+      <div class="stat">
+        <span class="stat-label">Comparisons</span>
+        <span class="stat-value cyan">—</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Swaps</span>
+        <span class="stat-value orange">—</span>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:8px">Legend</div>
+    <div class="legend" id="legend-sort">
+      <div class="legend-item"><div class="legend-dot" style="background:#16213e"></div>Default</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#00d4ff"></div>Comparing</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>Swapping</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffd700"></div>Pivot</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#39ff14"></div>Sorted</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#bf5fff"></div>Overwrite</div>
+    </div>
+
+    <div class="legend" id="legend-path" style="display:none">
+      <div class="legend-item"><div class="legend-dot" style="background:#39ff14"></div>Start</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>End</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1a1a2e"></div>Wall</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#003366"></div>Visited</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#001a4d"></div>Frontier</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffd700"></div>Path</div>
+    </div>
+
+  </aside>
+
+</div>
+
+<a class="gh-corner" href="https://github.com" target="_blank">★ GITHUB</a>
+
+<script type="module">
+  import { AlgoViz, ALGORITHMS } from './src/engine.js';
+
+  const canvas = document.getElementById('canvas');
+  const stats = document.getElementById('stats');
+  const log = document.getElementById('log');
+
+  const viz = new AlgoViz(canvas, stats, log);
+  window.viz = viz;
+
+  let currentMode = 'sorting';
+  let currentAlgo = 'bubble';
+
+  window.setMode = function(mode) {
+    currentMode = mode;
+    viz.setMode(mode);
+
+    document.getElementById('mode-sorting').classList.toggle('active', mode === 'sorting');
+    document.getElementById('mode-pathfinding').classList.toggle('active', mode === 'pathfinding');
+    document.getElementById('sorting-algos').style.display = mode === 'sorting' ? 'block' : 'none';
+    document.getElementById('pathfinding-algos').style.display = mode === 'pathfinding' ? 'block' : 'none';
+    document.getElementById('sorting-controls').style.display = mode === 'sorting' ? 'block' : 'none';
+    document.getElementById('legend-sort').style.display = mode === 'sorting' ? 'flex' : 'none';
+    document.getElementById('legend-path').style.display = mode === 'pathfinding' ? 'flex' : 'none';
+
+    currentAlgo = mode === 'sorting' ? 'bubble' : 'bfs';
+    viz.setAlgorithm(currentAlgo);
+    refreshAlgoButtons();
+  };
+
+  window.selectAlgo = function(algo) {
+    currentAlgo = algo;
+    viz.setAlgorithm(algo);
+    refreshAlgoButtons();
+  };
+
+  function refreshAlgoButtons() {
+    const allBtns = document.querySelectorAll('.algo-btn');
+    allBtns.forEach(b => b.classList.remove('active'));
+    const active = document.getElementById(`algo-${currentAlgo}`);
+    if (active) active.classList.add('active');
+  }
+
+  window.runAlgo = async function() {
+    if (viz.isRunning) return;
+    document.getElementById('overlay').classList.add('hidden');
+    document.getElementById('status-badge').textContent = 'RUNNING';
+    document.getElementById('status-badge').style.borderColor = '#00d4ff';
+    document.getElementById('status-badge').style.color = '#00d4ff';
+    await viz.run();
+    document.getElementById('status-badge').textContent = 'COMPLETE';
+    document.getElementById('status-badge').style.borderColor = '#39ff14';
+    document.getElementById('status-badge').style.color = '#39ff14';
+  };
+
+  window.pauseAlgo = function() {
+    const paused = viz.pause();
+    document.getElementById('pause-btn').textContent = paused ? '▶ RESUME' : '⏸ PAUSE';
+    document.getElementById('status-badge').textContent = paused ? 'PAUSED' : 'RUNNING';
+  };
+
+  window.toggleStep = function() {
+    const on = viz.toggleStep();
+    document.getElementById('step-btn').textContent = `STEP MODE: ${on ? 'ON' : 'OFF'}`;
+    document.getElementById('step-btn').style.borderColor = on ? '#ffd700' : '';
+    document.getElementById('step-btn').style.color = on ? '#ffd700' : '';
+    document.getElementById('next-btn').disabled = !on;
+  };
+
+  window.nextStep = function() {
+    viz.nextStep();
+  };
+
+  window.stopAlgo = function() {
+    viz.stop();
+    document.getElementById('status-badge').textContent = 'READY';
+    document.getElementById('status-badge').style.borderColor = '';
+    document.getElementById('status-badge').style.color = '';
+    document.getElementById('pause-btn').textContent = '⏸ PAUSE';
+    document.getElementById('overlay').classList.remove('hidden');
+  };
+
+  window.shuffle = function() {
+    if (currentMode === 'sorting') {
+      viz.generateArray();
+      document.getElementById('overlay').classList.remove('hidden');
+    } else {
+      viz.generateGrid();
+      viz.setMode('pathfinding');
+    }
+    document.getElementById('status-badge').textContent = 'READY';
+    document.getElementById('status-badge').style.borderColor = '';
+    document.getElementById('status-badge').style.color = '';
+  };
+
+  window.toggleAudio = function() {
+    const on = viz.toggleAudio();
+    const btn = document.getElementById('audio-btn');
+    btn.textContent = `♪ AUDIO: ${on ? 'ON' : 'OFF'}`;
+    btn.classList.toggle('on', on);
+  };
+
+  window.updateSpeed = function(el) {
+    viz.setSpeed(parseInt(el.value));
+    document.getElementById('speed-val').textContent = el.value;
+  };
+
+  window.updateSize = function(el) {
+    viz.setSize(parseInt(el.value));
+    document.getElementById('size-val').textContent = el.value;
+  };
+
+  // Initial log message
+  const logEl = document.getElementById('log');
+  const init = document.createElement('div');
+  init.className = 'log-line';
+  init.textContent = `[${new Date().toLocaleTimeString()}] ALGO.VIZ initialized — select an algorithm and press RUN`;
+  logEl.appendChild(init);
+</script>
+</body>
+</html>
